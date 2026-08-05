@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cloud S3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=1" />
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <p class="brand-mark">Cloud S3</p>
+        <p class="brand-sub">Object storage console</p>
+      </div>
+      <div class="top-meta">
+        <span id="conn-pill" class="pill {{ 'on' if connected else 'off' }}">{{ 'Connected' if connected else 'Disconnected' }}</span>
+        <span class="meta-line" id="profile-line">{% if connected %}{{ profile }}{% else %}—{% endif %}</span>
+        <button type="button" class="btn ghost small" id="btn-ui-logout">Logout</button>
+      </div>
+    </header>
+
+    <section class="connect" id="connect-panel">
+      <h2>Connect</h2>
+      <div class="connect-grid">
+        <label>
+          Profile
+          <select id="profile">
+            {% for p in profiles %}
+            <option value="{{ p.id }}" {% if profile == p.id %}selected{% endif %}>{{ p.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="profile-actions">
+          <button type="button" class="btn ghost small" id="btn-add-profile">Add</button>
+          <button type="button" class="btn ghost small" id="btn-edit-profile">Edit</button>
+          <button type="button" class="btn danger small" id="btn-remove-profile">Remove</button>
+        </div>
+        <div class="profile-form" id="profile-form" hidden>
+          <label>
+            Display name
+            <input id="profile-label" type="text" placeholder="e.g. Production" autocomplete="off" />
+          </label>
+          <label>
+            Profile id
+            <input id="profile-id" type="text" placeholder="e.g. prod" spellcheck="false" autocomplete="off" />
+          </label>
+          <div class="row-actions">
+            <button type="button" class="btn primary small" id="btn-save-profile">Save</button>
+            <button type="button" class="btn ghost small" id="btn-cancel-profile">Cancel</button>
+          </div>
+        </div>
+        <label class="saved-row" id="saved-row" hidden>
+          <input type="checkbox" id="use-saved" checked />
+          Use saved keys for this profile (this PC only)
+        </label>
+        <div id="manual-keys">
+          <label id="access-wrap">
+            Access Key ID
+            <input id="access-key" type="text" autocomplete="off" spellcheck="false" />
+          </label>
+          <label id="secret-wrap">
+            Secret Access Key
+            <input id="secret-key" type="password" autocomplete="off" />
+          </label>
+          <label class="saved-row" id="save-keys-row">
+            <input type="checkbox" id="save-keys" checked />
+            Save keys on this PC for this profile
+          </label>
+          <p class="key-privacy-hint">Keys stay in your browser only — not shared with others or the server disk. Edit fields to use different keys.</p>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn primary" id="btn-connect">Connect</button>
+        <button type="button" class="btn ghost" id="btn-disconnect">Disconnect</button>
+      </div>
+      <div class="endpoint-row">
+        <label class="endpoint-label" for="endpoint">
+          Endpoint
+          <span class="endpoint-help">Any S3-compatible cloud.</span>
+        </label>
+        <div class="endpoint-edit">
+          <input
+            id="endpoint"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            readonly
+            value="{{ endpoint }}"
+            data-default="{{ default_endpoint }}"
+          />
+          <button type="button" class="btn ghost small" id="btn-edit-endpoint">Edit</button>
+          <button type="button" class="btn ghost small" id="btn-reset-endpoint" hidden>Reset HYD</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace" id="workspace" hidden>
+      <aside class="side">
+        <div class="side-block">
+          <div class="side-head">
+            <h3>Buckets</h3>
+            <button type="button" class="btn ghost small" id="btn-refresh-buckets">Refresh</button>
+          </div>
+          <ul id="bucket-list" class="bucket-list"></ul>
+        </div>
+        <div class="side-block">
+          <h3>Bucket</h3>
+          <input id="bucket" type="text" placeholder="Select from list or type bucket name" value="" />
+          <button type="button" class="btn primary small full" id="btn-open-bucket">List</button>
+        </div>
+        <div class="side-block">
+          <h3>Upload</h3>
+          <input id="upload-file" type="file" />
+          <input id="upload-key" type="text" placeholder="Optional key (else uses file name in current path)" />
+          <p class="upload-hint" id="upload-path-hint">Uploads into: bucket root</p>
+          <button type="button" class="btn primary small full" id="btn-upload">Upload file</button>
+          <input id="folder-name" type="text" placeholder="New folder name" />
+          <button type="button" class="btn ghost small full" id="btn-new-folder">New folder</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="main-head">
+          <h2 id="objects-title">Objects</h2>
+          <div class="row-actions">
+            <button type="button" class="btn primary small" id="btn-list-objects">List</button>
+            <button type="button" class="btn ghost small" id="btn-back" hidden>Back</button>
+          </div>
+        </div>
+
+        <div class="path-bar" id="path-bar">
+          <span class="path-label">Path (editable)</span>
+          <input
+            id="objects-path"
+            class="path-input"
+            type="text"
+            placeholder="s3://bucket-name/folder/"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <p class="path-help">Edit path then press Enter or List to open it. Uploads use this path.</p>
+        </div>
+
+        <div class="search-bar" id="search-bar">
+          <div class="search-scope" id="search-scope-banner">
+            Search covers: <strong id="search-scope-label">current folder</strong>
+          </div>
+          <div class="search-row">
+            <input
+              id="search-q"
+              type="search"
+              placeholder="Search by filename or path…"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <select id="search-scope" title="Search scope">
+              <option value="folder">Current folder</option>
+              <option value="bucket">Entire bucket</option>
+            </select>
+            <button type="button" class="btn primary small" id="btn-search">Search</button>
+            <button type="button" class="btn ghost small" id="btn-clear-search" hidden>Clear</button>
+          </div>
+          <details class="search-filters" id="search-filters">
+            <summary>Filters</summary>
+            <div class="filters-grid">
+              <label>
+                File type
+                <select id="filter-type">
+                  <option value="all">All</option>
+                  <option value="image">Images</option>
+                  <option value="pdf">PDF</option>
+                  <option value="video">Video</option>
+                  <option value="audio">Audio</option>
+                  <option value="text">Text / JSON</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>
+                Min size (bytes)
+                <input id="filter-min-size" type="number" min="0" placeholder="0" />
+              </label>
+              <label>
+                Max size (bytes)
+                <input id="filter-max-size" type="number" min="0" placeholder="any" />
+              </label>
+              <label>
+                Modified after
+                <input id="filter-after" type="date" />
+              </label>
+              <label>
+                Modified before
+                <input id="filter-before" type="date" />
+              </label>
+              <label>
+                Uploader
+                <input id="filter-uploader" type="text" placeholder="profile / owner" spellcheck="false" />
+              </label>
+            </div>
+          </details>
+          <p class="search-meta" id="search-meta" hidden></p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Size</th>
+                <th>Modified</th>
+              </tr>
+            </thead>
+            <tbody id="objects-body">
+              <tr><td colspan="3" class="empty">Connect, pick a bucket, then click List.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="count-bar" id="count-bar">
+          <span id="objects-count">Total: 0 files · 0 folders</span>
+        </div>
+
+        <div class="result" id="result" hidden>
+          <h3>Result</h3>
+          <dl id="result-body"></dl>
+          <button type="button" class="btn ghost small" id="btn-copy-result">Copy link</button>
+        </div>
+      </main>
+    </section>
+
+    <footer class="site-footer">
+      <p>Cloud S3 · portfolio demo</p>
+    </footer>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <div class="preview-modal" id="preview-modal" hidden>
+      <div class="preview-dialog" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <h3 id="preview-title">Preview</h3>
+          <button type="button" class="btn ghost small" id="btn-close-preview">Close</button>
+        </div>
+        <p class="preview-sub" id="preview-sub"></p>
+        <div class="preview-body" id="preview-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__CLOUDS3__ = {
+      connected: {{ 'true' if connected else 'false' }},
+      endpoint: {{ endpoint|tojson }},
+      defaultEndpoint: {{ default_endpoint|tojson }}
+    };
+  </script>
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login · Cloud S3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=1" />
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="app login-app">
+    <section class="login-card">
+      <p class="brand-mark">Cloud S3</p>
+      <h1>Sign in</h1>
+      <p class="hint">Demo login for this console</p>
+      <p class="hint">Forgot password? See <code>UI_PASSWORD.txt</code> in the project folder.</p>
+
+      <form id="login-form" class="login-form">
+        <label>
+          Username or email
+          <input id="login-user" type="text" autocomplete="username" required placeholder="demo or demo@example.com" />
+        </label>
+        <label>
+          Password
+          <input id="login-pass" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn primary full" id="btn-login">Login</button>
+      </form>
+
+      <p class="login-msg" id="login-msg" hidden></p>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/login.js?v=1"></script>
+</body>
+</html>
